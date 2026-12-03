@@ -14,7 +14,9 @@ const needsProxy = (url) => {
     }
 };
 
-const proxied = (url) => `/api/embed-proxy?url=${encodeURIComponent(url)}`;
+const PROXY_BASE = process.env.NEXT_PUBLIC_PROXY_URL || "/api/embed-proxy";
+
+const proxied = (url) => `${PROXY_BASE}?url=${encodeURIComponent(url)}`;
 
 export default function VideoPlayer({ streamServers = [] }) {
     const iframeRef = useRef(null);
