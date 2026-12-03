@@ -7,6 +7,7 @@ const ALLOWED_HOSTS = [
     "ondesuhd.com",
     "otakudesu.blog",
     "otakuwatch6.com",
+    "desustream.com",
 ]; // whitelist, jangan dihapus (cegah SSRF / open proxy)
 
 export const maxDuration = 15;

@@ -10,6 +10,7 @@ const PROXY_HOSTS = [
     "ondesuhd.com",
     "otakudesu.blog",
     "otakuwatch6.com",
+    "desustream.com",
 ];
 
 const needsProxy = (url) => {
