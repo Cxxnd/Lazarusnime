@@ -2,9 +2,23 @@
 
 import { useState, useEffect, useMemo, useRef } from "react";
 
+// host yang memblokir iframe -> langsung lewat proxy
+const PROXY_HOSTS = ["desustream.net", "odcdn.com", "vidhide.com", "ondesuhd"];
+
+const needsProxy = (url) => {
+    try {
+        const h = new URL(url).hostname;
+        return PROXY_HOSTS.some((p) => h === p || h.endsWith("." + p));
+    } catch {
+        return false;
+    }
+};
+
+const proxied = (url) => `/api/embed-proxy?url=${encodeURIComponent(url)}`;
+
 export default function VideoPlayer({ streamServers = [] }) {
     const iframeRef = useRef(null);
-    const initialized = useRef(false);
+    const cache = useRef(new Map()); // serverPath -> url
 
     /* ================= FULLSCREEN ORIENTATION ================= */
     useEffect(() => {
@@ -47,70 +61,134 @@ export default function VideoPlayer({ streamServers = [] }) {
     const [currentQuality, setCurrentQuality] = useState(null);
     const [currentServer, setCurrentServer] = useState(null);
     const [streamUrl, setStreamUrl] = useState("");
+    // "loading" | "ready" | "error"
+    const [status, setStatus] = useState("loading");
+    const [forceProxy, setForceProxy] = useState(false);
 
     /* ================= INIT DEFAULT (JALAN SEKALI) ================= */
     useEffect(() => {
-        if (initialized.current) return;
-
-        if (qualities.length > 0) {
+        if (currentQuality === null && qualities.length > 0) {
             setCurrentQuality(qualities[0]);
             setCurrentServer(grouped[qualities[0]][0]?.id ?? null);
-            initialized.current = true;
         }
-    }, [qualities, grouped]);
+    }, [qualities, grouped, currentQuality]);
 
     /* ================= FETCH STREAM ================= */
     useEffect(() => {
         if (!currentServer) return;
 
-        setStreamUrl(""); // reset biar reload
+        let cancelled = false;
+        setStreamUrl("");
+        setStatus("loading");
+        setForceProxy(false); // reset toggle tiap ganti server
 
-        const fetchStream = async () => {
+        (async () => {
+            if (cache.current.has(currentServer)) {
+                setStreamUrl(cache.current.get(currentServer));
+                setStatus("ready");
+                return;
+            }
+
             try {
                 const res = await fetch(
                     `/api/stream?path=${encodeURIComponent(currentServer)}`,
-                    {
-                        cache: "no-store",
-                    },
+                    { cache: "no-store" },
                 );
                 const json = await res.json();
+                if (cancelled) return;
 
                 const url =
                     json?.data?.url || json?.data?.iframe || json?.url || "";
 
                 if (!url) {
                     console.error("URL stream kosong", json);
+                    setStatus("error");
                     return;
                 }
 
+                cache.current.set(currentServer, url);
                 setStreamUrl(url);
+                setStatus("ready");
             } catch (err) {
+                if (cancelled) return;
                 console.error("Gagal load stream:", err);
+                setStatus("error");
             }
-        };
+        })();
 
-        fetchStream();
+        return () => {
+            cancelled = true;
+        };
     }, [currentServer]);
+
+    /* ================= COBA SERVER LAIN ================= */
+    const tryNextServer = () => {
+        const list = grouped[currentQuality] ?? [];
+        if (list.length === 0) return;
+        const idx = list.findIndex((s) => s.id === currentServer);
+        const next = list[(idx + 1) % list.length];
+        if (next) setCurrentServer(next.id);
+    };
+
+    const iframeSrc =
+        forceProxy || needsProxy(streamUrl) ? proxied(streamUrl) : streamUrl;
+
     /* ================= RENDER ================= */
     return (
         <div className="w-full space-y-6">
             {/* VIDEO */}
             <div className="w-full aspect-video rounded-lg overflow-hidden bg-black">
-                {streamUrl ? (
+                {status === "ready" && streamUrl ? (
                     <iframe
-                        key={currentServer} // ⬅️ WAJIB
+                        key={`${currentServer}-${forceProxy}`}
                         ref={iframeRef}
-                        src={streamUrl}
+                        src={iframeSrc}
                         allow="fullscreen"
                         allowFullScreen
                         className="w-full h-full"
                     />
+                ) : status === "error" ? (
+                    <div className="text-white flex flex-col gap-3 justify-center items-center h-full p-4 text-center text-sm">
+                        <p>Gagal memuat server ini.</p>
+                        <button
+                            onClick={tryNextServer}
+                            className="px-4 py-2 rounded-lg bg-gray-700"
+                        >
+                            Coba server lain
+                        </button>
+                    </div>
                 ) : (
                     <div className="text-white flex justify-center items-center h-full">
                         Loading...
                     </div>
                 )}
             </div>
+
+            {/* AKSI CADANGAN */}
+            {streamUrl && (
+                <div className="flex gap-2 flex-wrap">
+                    <button
+                        onClick={() => setForceProxy((v) => !v)}
+                        className="px-4 py-2 rounded-lg bg-gray-700 text-sm text-white"
+                    >
+                        {forceProxy ? "Matikan proxy" : "Coba lewat proxy"}
+                    </button>
+                    {/* <a
+                        href={streamUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-4 py-2 rounded-lg bg-gray-700 text-sm text-white"
+                    >
+                        Buka di tab baru
+                    </a> */}
+                    {/* <button
+                        onClick={tryNextServer}
+                        className="px-4 py-2 rounded-lg bg-gray-700 text-sm text-white"
+                    >
+                        Server lain
+                    </button> */}
+                </div>
+            )}
 
             {/* RESOLUSI */}
             <div className="flex gap-2 flex-wrap">
@@ -120,7 +198,7 @@ export default function VideoPlayer({ streamServers = [] }) {
                         onClick={() => {
                             if (q === currentQuality) return;
                             setCurrentQuality(q);
-                            setCurrentServer(grouped[q][0]?.id);
+                            setCurrentServer(grouped[q][0]?.id ?? null);
                         }}
                         className={`px-4 py-2 rounded-lg text-sm ${
                             currentQuality === q
