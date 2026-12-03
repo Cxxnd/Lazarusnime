@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 
-const ALLOWED_HOSTS = ["desustream.net", "odcdn.com", "vidhide.com", "ondesuhd"]; // whitelist, jangan dihapus (cegah SSRF / open proxy)
+const ALLOWED_HOSTS = [
+    "desustream.net",
+    "odcdn.com",
+    "vidhide.com",
+    "ondesuhd.com",
+    "otakudesu.blog",
+    "otakuwatch6.com",
+]; // whitelist, jangan dihapus (cegah SSRF / open proxy)
 
 export const maxDuration = 15;
 

@@ -2,7 +2,14 @@
 import { NextResponse } from "next/server";
 
 // Whitelist host supaya endpoint ini tidak bisa disalahgunakan (SSRF)
-const ALLOWED_HOSTS = ["desustream.net", "odcdn.com", "vidhide.com", "ondesuhd"];
+const ALLOWED_HOSTS = [
+    "desustream.net",
+    "odcdn.com",
+    "vidhide.com",
+    "ondesuhd.com",
+    "otakudesu.blog",
+    "otakuwatch6.com",
+];
 
 export async function GET(request) {
     const raw = new URL(request.url).searchParams.get("url");

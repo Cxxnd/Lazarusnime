@@ -3,7 +3,14 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 
 // host yang memblokir iframe -> langsung lewat proxy
-const PROXY_HOSTS = ["desustream.net", "odcdn.com", "vidhide.com", "ondesuhd"];
+const PROXY_HOSTS = [
+    "desustream.net",
+    "odcdn.com",
+    "vidhide.com",
+    "ondesuhd.com",
+    "otakudesu.blog",
+    "otakuwatch6.com",
+];
 
 const needsProxy = (url) => {
     try {
