@@ -33,6 +33,9 @@ export async function GET(request) {
             cache: "no-store",
             signal: AbortSignal.timeout(10000),
         });
+        if (res.status === 403 || res.status === 429 || res.status === 503) {
+    return NextResponse.json({ error: "upstream blocked" }, { status: 502 });
+}
 
         const type = res.headers.get("content-type") || "";
         if (!type.includes("text/html")) {
